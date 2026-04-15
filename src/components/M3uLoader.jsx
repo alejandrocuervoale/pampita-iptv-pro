@@ -13,45 +13,43 @@ export default function M3uLoader({ onLoaded }) {
     setLoading(true);
     setError(null);
     try {
-      // Intentar múltiples CORS proxies y luego un fetch directo
-      const corsProxies = [
-        'https://api.allorigins.win/raw?url=',
-        'https://corsproxy.io/?'
+      // Sistema Super Proxy Triple Vía
+      const proxies = [
+        { name: 'AllOrigins', url: `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}` },
+        { name: 'CorsProxy', url: `https://corsproxy.io/?${encodeURIComponent(url)}` },
+        { name: 'Directo', url: url }
       ];
       
       let text = null;
-      let lastError = null;
+      let successProxy = '';
 
-      for (let proxy of corsProxies) {
+      for (let proxy of proxies) {
         try {
-          const response = await fetch(`${proxy}${encodeURIComponent(url)}`);
+          console.log(`Intentando cargar con ${proxy.name}...`);
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout
+          
+          const response = await fetch(proxy.url, { signal: controller.signal });
+          clearTimeout(timeoutId);
+          
           if (response.ok) {
             text = await response.text();
-            if (text && text.length > 50) break; // Asumir que obtuvo un m3u y no una pagina de error
+            if (text && text.trim().startsWith('#EXT')) {
+              successProxy = proxy.name;
+              break; 
+            }
           }
         } catch (err) {
-          lastError = err;
+          console.warn(`${proxy.name} falló:`, err);
         }
       }
       
-      if (!text) {
-        // Como último intento, tratar de alcanzarla saltando proxies (si el servidor lo permite nativamente)
-        try {
-          const directResponse = await fetch(url);
-          if (directResponse.ok) {
-            text = await directResponse.text();
-          } else {
-             throw new Error('Direct fetch HTTP status no ok');
-          }
-        } catch (err) {
-          throw new Error('No se pudo cargar la lista M3U. El proxy bloqueó o la URL no responde. Intenta descargar el archivo a tu computadora/móvil y cárgalo con la opción de "Seleccionar archivo" abajo.');
-        }
+      if (!text || !text.includes('#EXT')) {
+        throw new Error('No se pudo establecer una conexión estable con la lista. El servidor IPTV está bloqueando el acceso desde navegadores. Intenta descargar el archivo y subirlo localmente.');
       }
       
-      const { channels, categories } = await parseM3u(text);
-      if (channels.length === 0) throw new Error('No se encontraron canales válidos bajo esta URL.');
-      
-      onLoaded({ channels, categories, url });
+      const iptvData = await parseM3u(text);
+      onLoaded(iptvData);
     } catch (err) {
       setError(err.message);
     } finally {
