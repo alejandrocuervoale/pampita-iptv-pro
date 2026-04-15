@@ -25,8 +25,11 @@ export default function Player({ currentChannel, toggleSidebar, stats, onSelectT
 
     if (Hls.isSupported()) {
       hls = new Hls({
-        maxMaxBufferLength: 30, // seconds
-        enableWorker: true
+        maxMaxBufferLength: 60,
+        enableWorker: true,
+        xhrSetup: function(xhr, url) {
+          xhr.withCredentials = false; // Ayuda con servidores que no aceptan credenciales
+        }
       });
       hls.loadSource(streamUrl);
       hls.attachMedia(video);
@@ -58,7 +61,7 @@ export default function Player({ currentChannel, toggleSidebar, stats, onSelectT
               break;
             default:
               hls.destroy();
-              setError("No se puede reproducir la señal por formato incompatible o stream caído.");
+              setError("No se puede reproducir: Error de Formato o Bloqueo de Red. Si usas Chrome, prueba la extensión 'Allow CORS' durante el desarrollo web.");
               break;
           }
         }

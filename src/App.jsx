@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { Menu } from 'lucide-react';
 import './App.css';
 import M3uLoader from './components/M3uLoader';
 import Player from './components/Player';
 import EpgGrid from './components/EpgGrid';
+import MovieCatalog from './components/MovieCatalog';
 import HomeDashboard from './components/HomeDashboard';
 
 function App() {
@@ -37,15 +39,31 @@ function App() {
           activeTab={activeTab}
           setActiveTab={setActiveTab}
         />
-        <Player 
-          currentChannel={currentChannel} 
-          toggleSidebar={toggleSidebar} 
-          stats={iptvData.stats}
-          onSelectTab={(tab) => {
-            setActiveTab(tab);
-            setSidebarOpen(true);
-          }}
-        />
+        { (activeTab === 'movie' || activeTab === 'series') && !currentChannel ? (
+          <div className="video-container" style={{ width: '100%', height: '100%', position: 'relative' }}>
+             <button onClick={toggleSidebar} className="toggle-sidebar-btn" title="Lista de Canales">
+               <Menu size={24} />
+             </button>
+             <MovieCatalog 
+               movies={iptvData.channels.filter(ch => ch.type === activeTab)} 
+               onPlay={(ch) => {
+                 setCurrentChannel(ch);
+                 if (window.innerWidth <= 768) setSidebarOpen(false);
+               }} 
+             />
+          </div>
+        ) : (
+          <Player 
+            currentChannel={currentChannel} 
+            toggleSidebar={toggleSidebar} 
+            stats={iptvData.stats}
+            onSelectTab={(tab) => {
+              setActiveTab(tab);
+              setCurrentChannel(null);
+              setSidebarOpen(true);
+            }}
+          />
+        )}
       </div>
     </div>
   );
